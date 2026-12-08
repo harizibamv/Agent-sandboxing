@@ -1,0 +1,15 @@
+# Third-party diagrams (Akshay Shinde, @ConsciousRide): not redistributed
+docs/architecture/*.jpg
+
+# Secrets and local config
+.env
+.env.*
+!.env.sample
+
+# Build and test output
+bin/
+dist/
+*.test
+*.out
+coverage.*
+tmp/
