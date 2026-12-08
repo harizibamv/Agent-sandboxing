@@ -18,7 +18,7 @@ Each rule has at least one test named after it, for example `TestR4_...`.
 - **R7** If a required protection is missing, refuse to start. Never fall back to a weaker one.
 - **R8** Guest output is never evidence. Security events come from the host only.
 
-## Layout (planned)
+## Layout
 
 - `apps/backend/cmd/sandbox`: one binary: `api`, `worker`, `migrate`, `hostd`, `proxy`, `reaper`, `check`
 - `apps/backend/cmd/sandbox-guest`: the agent inside the sandbox
@@ -28,8 +28,8 @@ Each rule has at least one test named after it, for example `TestR4_...`.
 
 ## Commands
 
-No `Taskfile.yml` yet. Unit tests: `go test ./...` in `apps/backend`. Privileged driver tests:
-`bash deploy/test-host.sh [pattern]` (needs the host base image, see `docs/PROGRESS.md`).
+Run tasks with `go -C tools tool task <name>`; `--list` shows them. Main ones: `up`, `demo`, `check`,
+`test:unit`, `test:integration`, `test:host`, `test:failure`. Load tests: `bash deploy/load.sh`.
 
 Checks for every milestone: `gofmt`, `go vet`, `golangci-lint`, `go build ./...`, unit tests,
 integration tests (Testcontainers), race detector (in Linux), `govulncheck`.

@@ -71,9 +71,8 @@ The reasons, and what was rejected, are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Results
 
-Measured on a laptop; see [docs/RESULTS.md](docs/RESULTS.md) for the method, the raw output and the conditions.
-
-RESULTS_TABLE
+**The load tests have not been run yet**, so there are no start times or throughput numbers here. `deploy/load.sh` is ready.
+The functional and failure tests have been run; [docs/PROGRESS.md](docs/PROGRESS.md) has their state.
 
 ## Known limits
 
