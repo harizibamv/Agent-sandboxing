@@ -1,0 +1,123 @@
+# The whole local stack. Every password here is a development value; ports are open on this machine only.
+name: agent-sandboxing
+
+x-env: &env
+  SANDBOX_PRIMARY.ENV: local
+  SANDBOX_DATABASE.HOST: postgres
+  SANDBOX_DATABASE.NAME: sandbox
+  SANDBOX_DATABASE.SSL_MODE: disable
+  SANDBOX_REDIS.ADDRESS: redis:6379
+  SANDBOX_AUTH.PROVIDER: local
+  SANDBOX_AUTH.LOCAL_SECRET: ${SANDBOX_LOCAL_SECRET:-local-development-secret-0123456789abcdef}
+x-common: &common
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: sandbox_owner, POSTGRES_DB: sandbox, POSTGRES_PASSWORD: "${SANDBOX_OWNER_PASSWORD:-dev-owner}" }
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:18702:5432"]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sandbox_owner", "-d", "sandbox"], interval: 1s, timeout: 3s, retries: 60 }
+    mem_limit: 512m
+    restart: unless-stopped
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes: ["redis:/data"]
+    ports: ["127.0.0.1:18703:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 1s, timeout: 3s, retries: 60 }
+    mem_limit: 128m
+    restart: unless-stopped
+  migrate:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: service }
+    image: agent-sandboxing-service:dev
+    command: ["migrate"]
+    environment:
+      <<: *env
+      SANDBOX_DATABASE.USER: sandbox_owner
+      SANDBOX_DATABASE.PASSWORD: ${SANDBOX_OWNER_PASSWORD:-dev-owner}
+      SANDBOX_DATABASE.API_PASSWORD: ${SANDBOX_API_PASSWORD:-dev-api}
+      SANDBOX_DATABASE.WORKER_PASSWORD: ${SANDBOX_WORKER_PASSWORD:-dev-worker}
+      SANDBOX_DATABASE.HOST_PASSWORD: ${SANDBOX_HOST_PASSWORD:-dev-host}
+    depends_on: { postgres: { condition: service_healthy } }
+    mem_limit: 128m
+  api:
+    <<: *common
+    image: agent-sandboxing-service:dev
+    command: ["api"]
+    environment:
+      <<: *env
+      SANDBOX_DATABASE.USER: sandbox_api
+      SANDBOX_DATABASE.PASSWORD: ${SANDBOX_API_PASSWORD:-dev-api}
+    volumes: ["blobs:/var/lib/sandbox/blobs", "./deploy/policies.json:/etc/sandbox/policies.json:ro"]
+    ports: ["127.0.0.1:18700:8080", "127.0.0.1:18701:9090"]
+    healthcheck: { test: ["CMD", "/sandbox", "health", "http://127.0.0.1:8080/readyz"], interval: 2s, timeout: 4s, retries: 30 }
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    stop_grace_period: 30s
+    mem_limit: 256m
+  worker:
+    <<: *common
+    image: agent-sandboxing-service:dev
+    command: ["worker"]
+    environment:
+      <<: *env
+      SANDBOX_DATABASE.USER: sandbox_worker
+      SANDBOX_DATABASE.PASSWORD: ${SANDBOX_WORKER_PASSWORD:-dev-worker}
+    volumes: ["blobs:/var/lib/sandbox/blobs"]
+    healthcheck: { test: ["CMD", "/sandbox", "health", "http://127.0.0.1:9090/metrics"], interval: 2s, timeout: 4s, retries: 30 }
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    mem_limit: 128m
+  mirror:
+    <<: *common
+    build: { context: ., dockerfile: deploy/Dockerfile, target: mirror }
+    image: agent-sandboxing-mirror:dev
+    environment: { MIRROR_CREDENTIAL_FILE: /run/secrets/credentials, MIRROR_CA_DIR: /ca }
+    volumes: ["mirror-ca:/ca"]
+    secrets: [credentials]
+    networks: { default: { ipv4_address: 172.31.187.10 } }
+    healthcheck: { test: ["CMD", "/sandbox", "health", "http://127.0.0.1:8081/health"], interval: 1s, timeout: 3s, retries: 30 }
+    mem_limit: 64m
+  # docker compose run --rm demo
+  demo:
+    profiles: [demo]
+    build: { context: ., dockerfile: deploy/Dockerfile, target: demo }
+    image: agent-sandboxing-demo:dev
+    environment: { DEMO_API: "http://api:8080", DEMO_CREDENTIAL_FILE: /run/secrets/credentials, DEMO_LOCAL_SECRET: "${SANDBOX_LOCAL_SECRET:-local-development-secret-0123456789abcdef}" }
+    secrets: [credentials]
+    depends_on: { api: { condition: service_healthy }, worker: { condition: service_healthy }, host: { condition: service_healthy } }
+    mem_limit: 64m
+  # Privileged: it builds the sandboxes. In production this is a dedicated machine, not a container (DESIGN D2).
+  host:
+    build: { context: ., dockerfile: deploy/Dockerfile, target: host }
+    image: agent-sandboxing-host:dev
+    init: true
+    privileged: true
+    cgroup: private
+    environment:
+      <<: *env
+      SANDBOX_DATABASE.USER: sandbox_host
+      SANDBOX_DATABASE.PASSWORD: ${SANDBOX_HOST_PASSWORD:-dev-host}
+      SANDBOX_HOST.DRIVER: ${SANDBOX_DRIVER:-gvisor}
+      SANDBOX_HOST.SLOTS: ${SANDBOX_SLOTS:-4}
+      SANDBOX_HOST.WARM_POOL: ${SANDBOX_WARM_POOL:-2}
+      SANDBOX_PROXY.CREDENTIAL_FILE: /run/secrets/credentials
+      SANDBOX_PROXY.EXTRA_CA_FILE: /etc/sandbox/ca/ca.pem
+    volumes: ["blobs:/var/lib/sandbox/blobs", "mirror-ca:/etc/sandbox/ca:ro", "./deploy/policies.json:/etc/sandbox/policies.json:ro"]
+    tmpfs: ["/run/sandbox:exec,mode=711", "/run/sandbox-proxy:mode=700"]
+    secrets: [credentials]
+    healthcheck: { test: ["CMD", "/usr/local/bin/sandbox", "health", "http://127.0.0.1:9090/ready"], interval: 2s, timeout: 4s, retries: 45 }
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy }, mirror: { condition: service_healthy } }
+    stop_grace_period: 60s
+    mem_limit: 2560m
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.31.187.0/24 }] }
+volumes: { postgres: {}, redis: {}, blobs: {}, mirror-ca: {} }
+secrets:
+  credentials: { file: ./deploy/dev/credentials.json }

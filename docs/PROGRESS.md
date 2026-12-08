@@ -47,7 +47,7 @@ golangci-lint, race detector, govulncheck, Testcontainers integration tests.
 ## Notes
 
 - `deploy/test-host.sh` needs the image `agent-sandboxing-host-base:dev`:
-  `docker build -t agent-sandboxing-host-base:dev -f deploy/host-base.Dockerfile deploy`
+  `docker build -t agent-sandboxing-host-base:dev -f deploy/Dockerfile --target host-base .`
 - The process limit is 1 per 5 MiB of memory, from 64 to 256. `npm install` with nested scripts is untested at 256 MiB and
   may need more.
 - The blob directories need the setgid bit and a group shared by the API, the worker and the host.

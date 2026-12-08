@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"agent-sandboxing/backend/internal/config"
@@ -60,6 +61,8 @@ func WithTraceParent(ctx context.Context, tp string) context.Context {
 // Metrics holds every metric. No label carries a tenant, user or run ID.
 type Metrics struct {
 	Registry *prometheus.Registry
+	// Ready is served as /ready on the metrics port, for roles without an API.
+	Ready atomic.Bool
 
 	HTTPRequests  *prometheus.CounterVec
 	HTTPDuration  *prometheus.HistogramVec
@@ -132,6 +135,11 @@ func NewMetrics() *Metrics {
 func ServeMetrics(ctx context.Context, addr string, m *Metrics) error {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{}))
+	mux.HandleFunc("/ready", func(w http.ResponseWriter, _ *http.Request) {
+		if !m.Ready.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	})
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

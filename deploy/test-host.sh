@@ -1,4 +1,5 @@
 #!/bin/bash
+# Needs: docker build -t agent-sandboxing-host-base:dev -f deploy/Dockerfile --target host-base .
 # Runs the privileged host tests, one container per driver at the same time. Usage: test-host.sh [go test -run pattern]
 set -euo pipefail
 cd "$(dirname "$0")/../apps/backend"

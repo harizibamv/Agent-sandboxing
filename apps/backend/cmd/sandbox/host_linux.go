@@ -160,8 +160,10 @@ func serveRuns(ctx context.Context, m *hostd.Manager, b *base) error {
 	if err := srv.Start(mux); err != nil {
 		return fmt.Errorf("start queue server: %w", err)
 	}
+	b.metrics.Ready.Store(true)
 	b.log.Info().Str("driver", m.Caps.Driver).Str("isolation_tier", string(m.Caps.Tier)).Bool("unsafe_for_hostile_code", m.Caps.Unsafe).Int("slots", m.Cfg.Host.Slots).Msg("sandbox host is ready")
 	<-ctx.Done()
+	b.metrics.Ready.Store(false)
 	b.log.Info().Msg("draining")
 	srv.Stop() // take no new work
 	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), drainTime)

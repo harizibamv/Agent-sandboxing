@@ -206,8 +206,11 @@ func (h *Host) ConfirmDestroyed(ctx context.Context, id uuid.UUID) error {
 		if err := setRunState(ctx, tx, *runID, *tenant, model.RunInfraError, "host_lost"); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE quota_reservations SET released_at=now() WHERE run_id=$1 AND released_at IS NULL`, *runID)
-		return wrap("release quota", err)
+		if _, err := tx.Exec(ctx, `UPDATE quota_reservations SET released_at=now() WHERE run_id=$1 AND released_at IS NULL`, *runID); err != nil {
+			return fmt.Errorf("release quota: %w", err)
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO run_events (id, run_id, tenant_id, type) VALUES ($1,$2,$3,'sandbox_destroyed')`, clock.NewID(), *runID, *tenant)
+		return wrap("insert run event", err)
 	})
 }
 

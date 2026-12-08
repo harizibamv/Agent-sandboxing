@@ -48,6 +48,26 @@ func (c *countReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// ratioReader measures the decompressed stream itself. Sizes in tar headers are only claims.
+type ratioReader struct {
+	r   io.Reader
+	in  *countReader
+	max int64
+	out int64
+}
+
+func (c *ratioReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.out += int64(n)
+	if c.out > ratioGrace && c.out/max(c.in.n, 1) > c.max {
+		return 0, badArchive("compression ratio is over %d", c.max)
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return n, badArchive("damaged gzip stream")
+	}
+	return n, err //nolint:wrapcheck // io.EOF must stay as it is
+}
+
 // Unpack extracts a .tar.gz into dir. It runs in an unprivileged helper inside the sandbox's cgroup and
 // before any guest code. os.Root also confines every write, so a mistake in the name check is not enough
 // to escape.
@@ -63,12 +83,15 @@ func Unpack(r io.Reader, dir string, lim UnpackLimits) error {
 		return badArchive("not a gzip file")
 	}
 	gz.Multistream(false)
-	tr := tar.NewReader(gz)
+	tr := tar.NewReader(&ratioReader{r: gz, in: in, max: lim.MaxRatio})
 	var total int64
 	for files := 0; ; files++ {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			return nil
+		}
+		if errors.Is(err, ErrBadArchive) {
+			return err
 		}
 		if err != nil {
 			return badArchive("damaged tar stream")
@@ -86,12 +109,7 @@ func Unpack(r io.Reader, dir string, lim UnpackLimits) error {
 		if total += h.Size; h.Size < 0 || total > lim.MaxBytes {
 			return badArchive("more than %d bytes", lim.MaxBytes)
 		}
-		if err := extract(root, tr, h, name, func() error {
-			if done := total; done > ratioGrace && done/max(in.n, 1) > lim.MaxRatio {
-				return badArchive("compression ratio is over %d", lim.MaxRatio)
-			}
-			return nil
-		}); err != nil {
+		if err := extract(root, tr, h, name); err != nil {
 			return err
 		}
 	}
@@ -116,7 +134,7 @@ func entryName(raw string) (string, error) {
 	return name, nil
 }
 
-func extract(root *os.Root, tr io.Reader, h *tar.Header, name string, ratio func() error) error {
+func extract(root *os.Root, tr io.Reader, h *tar.Header, name string) error {
 	switch h.Typeflag {
 	case tar.TypeDir:
 		if name == "." {
@@ -126,9 +144,6 @@ func extract(root *os.Root, tr io.Reader, h *tar.Header, name string, ratio func
 	case tar.TypeReg:
 		if name == "." {
 			return badArchive("invalid entry name")
-		}
-		if err := ratio(); err != nil {
-			return err
 		}
 		if d := path.Dir(name); d != "." {
 			if err := root.MkdirAll(d, 0o755); err != nil {

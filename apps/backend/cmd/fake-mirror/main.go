@@ -63,7 +63,9 @@ func run(ctx context.Context) error {
 	}
 	srv := &http.Server{Addr: ":443", Handler: routes(token), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 60 * time.Second,
 		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13}}
-	go func() { <-ctx.Done(); _ = srv.Close() }()
+	probe := &http.Server{Addr: "127.0.0.1:8081", ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}
+	go func() { _ = probe.ListenAndServe() }()
+	go func() { <-ctx.Done(); _ = probe.Close(); _ = srv.Close() }()
 	log.Println("mirror started")
 	if err := srv.ListenAndServeTLS("", ""); !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -94,9 +96,6 @@ func routes(token string) http.Handler {
 		http.Redirect(w, r, "https://outside.example/steal", http.StatusFound)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/health" {
-			return
-		}
 		if r.Header.Get("Authorization") != "Bearer "+token {
 			http.Error(w, "credential required", http.StatusUnauthorized)
 			return

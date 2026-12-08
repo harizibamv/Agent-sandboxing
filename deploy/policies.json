@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "node": { "rootfs": "node", "commands": ["npm", "node", "/bin/sh"], "env": ["npm_config_registry=http://registry.internal/", "npm_config_audit=false", "npm_config_fund=false", "npm_config_update_notifier=false", "npm_config_cache=/tmp/npm"] }
+  },
+  "policies": {
+    "none": { "rules": [] },
+    "package-mirror": {
+      "rules": [
+        { "host": "registry.internal", "methods": ["GET", "HEAD"], "path_prefixes": ["/tiny-assert", "/test/"], "scheme": "https", "port": 443, "pin_address": "172.31.187.10",
+          "credential": { "name": "registry-token", "header": "Authorization", "prefix": "Bearer " } }
+      ]
+    }
+  }
+}

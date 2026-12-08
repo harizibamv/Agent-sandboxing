@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/rand"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -100,6 +101,11 @@ func TestR4_HostileArchivesCannotEscape(t *testing.T) {
 	for i := range many {
 		many[i].name = "f" + strconv.Itoa(i)
 	}
+	// A large first file that compresses normally is fine: the ratio is about the stream, not about the header.
+	big := make([]byte, 3<<20)
+	_, _ = rand.Read(big[:1<<20])
+	ok := t.TempDir()
+	require.NoError(t, Unpack(bytes.NewReader(archive(t, entry{name: "tool", body: string(big)})), ok, small))
 	for name, a := range map[string][]entry{
 		"parent":        {{name: "../evil", body: "x"}},
 		"inner parent":  {{name: "a/../../evil", body: "x"}},
