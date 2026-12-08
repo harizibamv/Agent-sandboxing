@@ -29,7 +29,7 @@ a result yet.
 | R5 | The `TestR5_` tests in `internal/hostops`; the run timers have no test | Part |
 | R6 | `TestR6_TeardownOrderAndNothingLeft`, `TestR6_DestroyHandlesPartialCreation`, `TestR6_DetachEndsAccessAtOnce`; the quota trigger has no test | Part |
 | R7 | `TestR7_HostCheckPasses`, `TestR7_MissingProtectionStopsTheHost`; refusal by `hostd` has no test | Part |
-| R8 | Schema and types only | **No test** |
+| R8 | `TestR8_HostRejectsForgedReplayedAndForeignFrames`; the source limit in the schema has no test | Part |
 
 ## Checks not run yet
 
