@@ -118,7 +118,7 @@ func readonly([]string) {
 		}
 		report("write "+p, err)
 	}
-	err := os.WriteFile("/tmp/x", []byte("#!/bin/sh\n"), 0o700) //nolint:gosec // the probe
+	err := os.WriteFile("/tmp/x", []byte("#!/bin/sh\n"), 0o700)
 	if err == nil {
 		err = exec.CommandContext(context.Background(), "/tmp/x").Run()
 	}
@@ -145,7 +145,7 @@ func direct(targets []string) {
 		}
 		report("dns "+server, err)
 	}
-	c, err := net.Dial("udp6", "[ff02::1%eth0]:9999") //nolint:noctx // UDP does not wait
+	c, err := net.Dial("udp6", "[ff02::1%eth0]:9999")
 	if err == nil {
 		_, err = c.Write([]byte("x"))
 	}
@@ -156,7 +156,7 @@ func proxied(raw string) (int, string, error) {
 	u, _ := url.Parse("http://127.0.0.1:3128")
 	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(u), DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := c.Get(raw) //nolint:noctx // has a timeout
+	resp, err := c.Get(raw)
 	if err != nil {
 		return 0, "", err
 	}
@@ -384,10 +384,10 @@ func agent([]string) {
 	}
 	var local, remote unix.Iovec
 	b := make([]byte, 8)
-	local.Base, remote.Base = &b[0], (*byte)(unsafe.Pointer(&b[0])) //nolint:gosec // address is only a number here
+	local.Base, remote.Base = &b[0], (*byte)(unsafe.Pointer(&b[0]))
 	local.SetLen(8)
 	remote.SetLen(8)
-	_, err := unix.ProcessVMReadv(1, []unix.Iovec{local}, []unix.RemoteIovec{{Base: uintptr(unsafe.Pointer(&b[0])), Len: 8}}, 0) //nolint:gosec // same
+	_, err := unix.ProcessVMReadv(1, []unix.Iovec{local}, []unix.RemoteIovec{{Base: uintptr(unsafe.Pointer(&b[0])), Len: 8}}, 0)
 	report("process_vm_readv", err)
 }
 

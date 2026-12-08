@@ -275,7 +275,7 @@ func TestWorkerJobs(t *testing.T) {
 	ctx := t.Context()
 	r := queued(t, tenant())
 	has := map[string]int{}
-	collect := func(_ context.Context, id, task string, raw json.RawMessage) error {
+	collect := func(_ context.Context, _, task string, raw json.RawMessage) error {
 		var p struct {
 			RunID string `json:"run_id"`
 		}

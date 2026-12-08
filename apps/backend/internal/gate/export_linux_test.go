@@ -25,7 +25,7 @@ func workspace(t *testing.T) (string, *Workspace) {
 
 func reason(t *testing.T, err error) string {
 	t.Helper()
-	var r *Rejection
+	var r *RejectionError
 	require.ErrorAs(t, err, &r)
 	return r.Reason
 }
@@ -53,7 +53,7 @@ func TestR4_LinksSpecialFilesAndEscapesAreRejected(t *testing.T) {
 			"fifo": ReasonSpecial, "d": ReasonSpecial, "big": ReasonTooLarge, "../secret": ReasonOutsideRoot, "/etc/passwd": ReasonOutsideRoot, "none": ReasonNotFound,
 		} {
 			_, err := w.Read(name)
-			var r *Rejection
+			var r *RejectionError
 			if !errors.As(err, &r) || r.Reason != want {
 				t.Errorf("%s: got %v, want %s", name, err, want)
 			}

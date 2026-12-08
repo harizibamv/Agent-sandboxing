@@ -46,7 +46,7 @@ func SetupCgroups(root string) error {
 		return fmt.Errorf("read cgroup.procs: %w", err)
 	}
 	for _, pid := range strings.Fields(string(raw)) {
-		if err := os.WriteFile(filepath.Join(leaf, "cgroup.procs"), []byte(pid), 0o600); err != nil && !errors.Is(err, unix.ESRCH) && !errors.Is(err, unix.EINVAL) {
+		if err := os.WriteFile(filepath.Join(leaf, "cgroup.procs"), []byte(pid), 0o600); err != nil && !errors.Is(err, unix.ESRCH) && !errors.Is(err, unix.EINVAL) { //nolint:gosec // cgroupfs, fixed name
 			return fmt.Errorf("move process to init cgroup: %w", err)
 		}
 	}
@@ -218,8 +218,8 @@ type LimitEvents struct {
 // Observe reads the counters. Call it before the cgroup is removed.
 func (h *Host) Observe(ctx context.Context, id uuid.UUID) LimitEvents {
 	var e LimitEvents
-	e.OOMKills, _ = h.cgroupEvent(id, "memory.events", "oom_kill") //nolint:errcheck // zero if the cgroup is gone
-	e.PidsMax, _ = h.cgroupEvent(id, "pids.events", "max")         //nolint:errcheck // same
+	e.OOMKills, _ = h.cgroupEvent(id, "memory.events", "oom_kill")
+	e.PidsMax, _ = h.cgroupEvent(id, "pids.events", "max")
 	e.NetDropped = dropCount(ctx, id)
 	return e
 }

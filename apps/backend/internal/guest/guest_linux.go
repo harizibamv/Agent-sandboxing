@@ -49,17 +49,16 @@ func Exec(argv []string) error {
 	if err != nil && !errors.Is(err, exec.ErrDot) {
 		return err
 	}
-	return unix.Exec(bin, argv, os.Environ()) //nolint:gosec // running the requested command is the purpose
+	return unix.Exec(bin, argv, os.Environ())
 }
 
 type agent struct {
 	conn *rpc.Conn
 	fwd  *forwarder
 
-	mu      sync.Mutex
-	pid     int
-	current int
-	exited  chan syscall.WaitStatus
+	mu     sync.Mutex
+	pid    int
+	exited chan syscall.WaitStatus
 }
 
 // Run serves the channel until the host closes it.

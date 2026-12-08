@@ -87,7 +87,7 @@ func unpackRole(_ context.Context, args []string) error {
 	if len(args) != 1 {
 		return errors.New("usage: sandbox unpack DIR")
 	}
-	return exitCode(hostops.UnpackMain(args[0]))
+	return exitError(hostops.UnpackMain(args[0]))
 }
 
 func hostdRole(ctx context.Context, _ []string) error {

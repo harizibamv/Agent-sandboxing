@@ -396,7 +396,7 @@ func (s *session) finish(ctx context.Context, o outcome) {
 	})
 	store() // teardown failed before the export step
 	s.inst.Close()
-	for range s.frames { //nolint:revive // let the reader end
+	for range s.frames {
 	}
 }
 
@@ -421,7 +421,7 @@ func (s *session) exportAll(ctx context.Context) error {
 	for _, path := range s.run.Exports {
 		a := model.Artifact{ID: clock.NewID(), RunID: s.run.ID, TenantID: s.run.TenantID, Path: path, Status: "rejected"}
 		raw, err := w.Read(path)
-		var rejected *gate.Rejection
+		var rejected *gate.RejectionError
 		switch {
 		case errors.As(err, &rejected):
 			a.Reason = rejected.Reason

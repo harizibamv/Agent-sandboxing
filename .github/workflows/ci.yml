@@ -1,0 +1,40 @@
+name: ci
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix: { task: [format, vet, lint, vuln, "test:unit", "test:race", "test:integration"] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: apps/backend/go.mod, cache-dependency-path: "**/go.sum" }
+      - run: go -C tools tool task ${{ matrix.task }}
+  windows-build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: apps/backend/go.mod, cache-dependency-path: "**/go.sum" }
+      - run: go build ./... && go test ./...
+        shell: bash
+        working-directory: apps/backend
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: apps/backend/go.mod, cache-dependency-path: "**/go.sum" }
+      - run: go -C tools tool task test:failure
+      - run: go -C tools tool task demo
+      - if: failure()
+        run: docker compose logs --no-color | tail -300

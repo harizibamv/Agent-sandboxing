@@ -61,7 +61,7 @@ func Observe(s *server.Server) echo.MiddlewareFunc {
 			ctx, span := telemetry.Tracer().Start(ctx, req.Method+" "+c.Path(), trace.WithSpanKind(trace.SpanKindServer))
 			defer span.End()
 			c.SetRequest(req.WithContext(ctx))
-			id, _ := c.Get(requestIDKey).(string) //nolint:errcheck // empty is fine
+			id, _ := c.Get(requestIDKey).(string)
 			log := logger.WithTrace(ctx, s.Logger.With().Str("request_id", id).Logger())
 			c.Set(loggerKey, &log)
 

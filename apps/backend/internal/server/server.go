@@ -55,7 +55,7 @@ func (s *Server) Run(ctx context.Context, h http.Handler) error {
 	streams, stopStreams := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopStreams()
 	s.httpServer.RegisterOnShutdown(stopStreams)
-	s.httpServer.Handler = withStop(h, streams)
+	s.httpServer.Handler = withStop(streams, h)
 
 	failed := make(chan error, 1)
 	go func() { failed <- s.httpServer.ListenAndServe() }()
@@ -85,7 +85,7 @@ func (s *Server) Close() {
 type stopKey struct{}
 
 // withStop lets long streams end early on shutdown instead of using up the drain time.
-func withStop(h http.Handler, stop context.Context) http.Handler {
+func withStop(stop context.Context, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), stopKey{}, stop.Done())))
 	})
@@ -93,6 +93,6 @@ func withStop(h http.Handler, stop context.Context) http.Handler {
 
 // Stopping is closed when the server begins to shut down. It is nil in tests without a server.
 func Stopping(ctx context.Context) <-chan struct{} {
-	ch, _ := ctx.Value(stopKey{}).(<-chan struct{}) //nolint:errcheck // nil blocks for ever, which is right
+	ch, _ := ctx.Value(stopKey{}).(<-chan struct{})
 	return ch
 }

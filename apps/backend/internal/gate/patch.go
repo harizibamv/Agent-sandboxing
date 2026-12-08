@@ -154,7 +154,7 @@ func (p *patchParser) startHunk(s string) string {
 		if v == "" {
 			return 1
 		}
-		n, _ := strconv.Atoi(v) //nolint:errcheck // at most nine digits
+		n, _ := strconv.Atoi(v)
 		return n
 	}
 	p.oldLeft, p.newLeft = count(m[2]), count(m[4])

@@ -34,8 +34,8 @@ func BindAndValidate(c echo.Context, payload Validatable) error {
 		return bindError(err)
 	}
 	if err := payload.Validate(); err != nil {
-		msg, fields := extractValidationErrors(err)
-		return errs.NewBadRequestError(msg, true, nil, fields, nil)
+		fields := extractValidationErrors(err)
+		return errs.NewBadRequestError("Validation failed", true, nil, fields, nil)
 	}
 	return nil
 }
@@ -58,15 +58,14 @@ func bindError(err error) error {
 	return errs.NewBadRequestError("The request body or parameters could not be read", false, nil, nil, nil)
 }
 
-func extractValidationErrors(err error) (string, []errs.FieldError) {
-	const failed = "Validation failed"
+func extractValidationErrors(err error) []errs.FieldError {
 	var custom CustomValidationErrors
 	if errors.As(err, &custom) {
 		fields := make([]errs.FieldError, 0, len(custom))
 		for _, e := range custom {
 			fields = append(fields, errs.FieldError{Field: e.Field, Error: e.Message})
 		}
-		return failed, fields
+		return fields
 	}
 	var tagged validator.ValidationErrors
 	if errors.As(err, &tagged) {
@@ -74,10 +73,10 @@ func extractValidationErrors(err error) (string, []errs.FieldError) {
 		for _, e := range tagged {
 			fields = append(fields, errs.FieldError{Field: strings.ToLower(e.Field()), Error: message(e)})
 		}
-		return failed, fields
+		return fields
 	}
 	// Any other error type is a safe, generic answer rather than a panic.
-	return failed, nil
+	return nil
 }
 
 func message(e validator.FieldError) string {

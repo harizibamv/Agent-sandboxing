@@ -54,7 +54,7 @@ func generateErrorCode(tableName string, errType Code) string {
 	}
 
 	action := "ERROR"
-	switch errType {
+	switch errType { //nolint:exhaustive // the rest keep the general code
 	case ForeignKeyViolation:
 		action = "NOT_FOUND"
 	case UniqueViolation:

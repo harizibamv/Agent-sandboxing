@@ -105,7 +105,7 @@ func VerifyNetwork(ctx context.Context) error {
 		}
 	}
 	for k, want := range sysctls {
-		raw, err := os.ReadFile(filepath.Join("/proc/sys", k))
+		raw, err := os.ReadFile(filepath.Join("/proc/sys", k)) //nolint:gosec // fixed names
 		if err == nil && strings.TrimSpace(string(raw)) != want {
 			return fmt.Errorf("%w: %s is not %s", ErrProtectionMissing, k, want)
 		}
@@ -287,5 +287,5 @@ func dropCount(ctx context.Context, id uuid.UUID) int64 {
 }
 
 func forgetDrops(ctx context.Context, id uuid.UUID) {
-	_, _ = nft(ctx, "", "delete", "element", "inet", "sandbox", "drops", "{", `"`+LinkName(id)+`"`, "}") //nolint:errcheck // absent if nothing was dropped
+	_, _ = nft(ctx, "", "delete", "element", "inet", "sandbox", "drops", "{", `"`+LinkName(id)+`"`, "}")
 }

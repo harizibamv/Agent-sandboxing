@@ -1,0 +1,93 @@
+version: "2"
+run:
+  timeout: 5m
+  build-tags: [sandboxhost, integration, e2e]
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - asasalint
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - canonicalheader
+    - copyloopvar
+    - durationcheck
+    - errname
+    - errorlint
+    - exhaustive
+    - fatcontext
+    - forbidigo
+    - gocheckcompilerdirectives
+    - gochecksumtype
+    - gocritic
+    - gocyclo
+    - gomoddirectives
+    - goprintffuncname
+    - gosec
+    - intrange
+    - loggercheck
+    - makezero
+    - mirror
+    - musttag
+    - nakedret
+    - nilerr
+    - nilnil
+    - noctx
+    - nolintlint
+    - nosprintfhostport
+    - predeclared
+    - promlinter
+    - reassign
+    - revive
+    - rowserrcheck
+    - spancheck
+    - sqlclosecheck
+    - testifylint
+    - tparallel
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - wastedassign
+    - whitespace
+  settings:
+    errcheck:
+      check-type-assertions: true
+    exhaustive:
+      default-signifies-exhaustive: true
+    gocyclo:
+      min-complexity: 25
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    forbidigo:
+      forbid:
+        - pattern: ^print(ln)?$
+        - pattern: ^http\.DefaultClient$
+          msg: use a client with a timeout
+    revive:
+      rules:
+        - name: context-as-argument
+        - name: error-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: exported
+          arguments: [disableStutteringCheck, disableChecksOnMethods, disableChecksOnFunctions, disableChecksOnConstants, disableChecksOnTypes, disableChecksOnVariables]
+  exclusions:
+    generated: strict
+    presets: [std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [gosec, noctx, errcheck, bodyclose, unparam, gocyclo, exhaustive]
+      # Small command-line programs print to the terminal, and the probe is written to be refused.
+      - path: cmd/(demo|sandbox-probe|fake-mirror)/
+        linters: [forbidigo, gosec, errcheck, noctx]
+formatters:
+  enable: [gofmt]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

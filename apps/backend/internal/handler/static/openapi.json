@@ -656,7 +656,7 @@
          "const": "untrusted"
         }
        },
-       "X-Artifact-SHA256": {
+       "X-Artifact-Sha256": {
         "schema": {
          "type": "string"
         }

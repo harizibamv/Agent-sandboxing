@@ -15,12 +15,12 @@ import (
 // MaxArtifact is the largest exported file.
 const MaxArtifact = 10 << 20
 
-// Rejection is a file that did not pass. It is a normal result, not a host failure.
-type Rejection struct{ Reason string }
+// RejectionError is a file that did not pass. It is a normal result, not a host failure.
+type RejectionError struct{ Reason string }
 
-func (r *Rejection) Error() string { return "export rejected: " + r.Reason }
+func (r *RejectionError) Error() string { return "export rejected: " + r.Reason }
 
-func reject(reason string) error { return &Rejection{reason} }
+func reject(reason string) error { return &RejectionError{reason} }
 
 // Workspace is an open handle on a sandbox's workspace. All paths are resolved from it by the kernel.
 type Workspace struct{ fd int }

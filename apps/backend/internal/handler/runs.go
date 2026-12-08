@@ -123,7 +123,7 @@ func validExport(p string) bool {
 
 // Upload stores a .tar.gz sent as the raw request body.
 func (h *Runs) Upload(c echo.Context) error {
-	if t, _, _ := mime.ParseMediaType(c.Request().Header.Get(echo.HeaderContentType)); t != "application/gzip" { //nolint:errcheck // empty on error
+	if t, _, _ := mime.ParseMediaType(c.Request().Header.Get(echo.HeaderContentType)); t != "application/gzip" {
 		return echo.NewHTTPError(http.StatusUnsupportedMediaType)
 	}
 	if c.Request().ContentLength > service.MaxInputBytes {
@@ -254,7 +254,7 @@ func (h *Runs) Download(c echo.Context) error {
 	defer func() { _ = r.Close() }()
 	hd := c.Response().Header()
 	hd.Set("X-Artifact-Trust", a.Trust)
-	hd.Set("X-Artifact-SHA256", a.SHA256)
+	hd.Set("X-Artifact-Sha256", a.SHA256)
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	hd.Set(echo.HeaderContentDisposition, `attachment; filename="`+a.ID.String()+`"`)
@@ -302,7 +302,7 @@ func (h *Runs) Output(c echo.Context) error {
 		chunks, ended, liveErr := h.live.Read(ctx, id.String(), after, streamBlock)
 		for _, ch := range chunks {
 			if err := s.chunk(ch); err != nil {
-				return nil //nolint:nilerr // the client went away
+				return nil
 			}
 			after = ch.N
 		}
@@ -319,7 +319,7 @@ func (h *Runs) Output(c echo.Context) error {
 		}
 		if len(chunks) == 0 {
 			if err := s.idle(); err != nil {
-				return nil //nolint:nilerr // the client went away
+				return nil
 			}
 		}
 		if liveErr != nil && !pause(ctx, streamBlock) {
@@ -331,7 +331,7 @@ func (h *Runs) Output(c echo.Context) error {
 func (h *Runs) replay(ctx context.Context, s *sse, id uuid.UUID, after int64) error {
 	r, err := h.svc.OpenLog(ctx, id)
 	if err != nil {
-		return nil //nolint:nilerr // no log was kept: the stream simply ends
+		return nil
 	}
 	defer func() { _ = r.Close() }()
 	return output.ReadLog(r, after, s.chunk)

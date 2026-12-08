@@ -86,7 +86,7 @@ func (l *Live) Read(ctx context.Context, runID string, after int64, block time.D
 		if err != nil {
 			return nil, false, fmt.Errorf("read output: %w", err)
 		}
-		str := func(k string) string { s, _ := m.Values[k].(string); return s } //nolint:errcheck // absent means empty
+		str := func(k string) string { s, _ := m.Values[k].(string); return s }
 		chunks = append(chunks, Chunk{N: n, Command: str("command"), Stream: str("stream"), Data: str("data")})
 	}
 	return chunks, false, nil

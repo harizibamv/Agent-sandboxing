@@ -16,8 +16,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "sandbox:", guest.Exec(os.Args[2:]))
 		os.Exit(guest.ExitCannotRun)
 	}
-	if err := guest.Run(os.Stdin, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "guest agent:", err)
-		os.Exit(1)
-	}
+	// Run returns only when the host has closed the channel or something is broken.
+	fmt.Fprintln(os.Stderr, "guest agent:", guest.Run(os.Stdin, os.Stdout))
+	os.Exit(1)
 }

@@ -297,7 +297,7 @@ func TestShutdownLetsRequestsFinish(t *testing.T) {
 	<-entered
 	a.stop()
 	require.Eventually(t, func() bool {
-		resp, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}}).Get(a.Base + "/livez") //nolint:noctx // test
+		resp, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}}).Get(a.Base + "/livez")
 		if err == nil {
 			_ = resp.Body.Close()
 		}

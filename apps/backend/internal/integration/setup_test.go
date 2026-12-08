@@ -187,7 +187,7 @@ type api struct {
 // newAPI starts the real server on a free port.
 func newAPI(t *testing.T, tenantID string, change func(*config.Config), extra func(*echo.Echo)) *api {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // test
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	_, port, err := net.SplitHostPort(ln.Addr().String())
 	require.NoError(t, err)
@@ -223,7 +223,7 @@ func newAPI(t *testing.T, tenantID string, change func(*config.Config), extra fu
 	require.NoError(t, err)
 	a.Client = client.New("http://127.0.0.1:"+port, token)
 	require.Eventually(t, func() bool {
-		resp, err := http.Get(a.Base + "/livez") //nolint:noctx // test
+		resp, err := http.Get(a.Base + "/livez")
 		if err == nil {
 			_ = resp.Body.Close()
 		}

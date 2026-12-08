@@ -141,7 +141,7 @@ func certificate(dir string) (tls.Certificate, error) {
 		return tls.Certificate{}, err
 	}
 	tmp := filepath.Join(dir, ".ca.pem")
-	if err := os.WriteFile(tmp, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o644); err != nil { //nolint:gosec // public
+	if err := os.WriteFile(tmp, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o644); err != nil {
 		return tls.Certificate{}, fmt.Errorf("publish CA: %w", err)
 	}
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, os.Rename(tmp, filepath.Join(dir, "ca.pem"))

@@ -70,7 +70,7 @@ func TestMain(m *testing.M) {
 	})
 	ln, err := net.Listen("unix", socket)
 	must(err)
-	go func() { _ = http.Serve(ln, p.ControlHandler()) }() //nolint:gosec // test
+	go func() { _ = http.Serve(ln, p.ControlHandler()) }()
 	// A service on the host itself that no guest may reach.
 	hostLn, err := net.Listen("tcp", "0.0.0.0:5432")
 	must(err)
@@ -119,7 +119,7 @@ func newBox(t *testing.T, memoryMiB int) *box {
 	raw, err := os.ReadFile(probePath)
 	require.NoError(t, err)
 	dst := filepath.Join(host.Workspace(id), "probe")
-	require.NoError(t, os.WriteFile(dst, raw, 0o755)) //nolint:gosec // must be executable
+	require.NoError(t, os.WriteFile(dst, raw, 0o755))
 	b := &box{Instance: inst, t: t, frames: make(chan rpc.Frame, 1024)}
 	go func() {
 		defer close(b.frames)
@@ -146,7 +146,7 @@ func (b *box) run(limit time.Duration, argv ...string) int {
 			if !ok {
 				return -1
 			}
-			switch f.Type { //nolint:exhaustive // others are not interesting
+			switch f.Type {
 			case rpc.Output:
 				o, err := rpc.Decode[rpc.OutputBody](f)
 				require.NoError(b.t, err)
@@ -307,7 +307,7 @@ func TestR1_SeededMarkersAreNotInTheSandbox(t *testing.T) {
 	t.Log(out)
 	require.Contains(t, out, "found 0")
 	// Prove that the search works: the same probe finds the marker when it is really there.
-	require.NoError(t, os.WriteFile(filepath.Join(host.Workspace(b.ID), "planted"), []byte("x "+marker), 0o644)) //nolint:gosec // the guest must read it
+	require.NoError(t, os.WriteFile(filepath.Join(host.Workspace(b.ID), "planted"), []byte("x "+marker), 0o644))
 	require.Contains(t, b.probe("search", marker[:8]+"~"+marker[8:]), "FOUND in /workspace/planted")
 }
 
@@ -316,7 +316,7 @@ func TestR3_NeighboursCannotSeeEachOther(t *testing.T) {
 	a, b := newBox(t, 256), newBox(t, 256)
 	a.online()
 	b.online()
-	require.NoError(t, os.WriteFile(filepath.Join(host.Workspace(a.ID), "a-secret"), []byte("TENANT-A"), 0o644)) //nolint:gosec // readable on purpose
+	require.NoError(t, os.WriteFile(filepath.Join(host.Workspace(a.ID), "a-secret"), []byte("TENANT-A"), 0o644))
 	out := b.probe("neighbours")
 	t.Log(out)
 	for line := range strings.SplitSeq(out, "\n") {
@@ -360,7 +360,6 @@ func TestR4_ExportFromALiveSandbox(t *testing.T) {
 	}}))
 	// The FIFO does not even exist: the system call filter refused mkfifo. TestR4_LinksSpecialFiles covers a real one.
 	require.Equal(t, []string{"fine\n <nil>", "export rejected: link", "export rejected: link", "export rejected: not_found", "export rejected: hard_link"}, got)
-
 }
 
 func tarball(t *testing.T, name, body string, typ byte) []byte {

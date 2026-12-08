@@ -60,7 +60,7 @@ func run(ctx context.Context, args []string) int {
 		return 2
 	}
 	err := commands[args[0]](ctx, args[1:])
-	var code exitCode
+	var code exitError
 	switch {
 	case errors.As(err, &code):
 		return int(code)
@@ -71,9 +71,9 @@ func run(ctx context.Context, args []string) int {
 	return 0
 }
 
-type exitCode int
+type exitError int
 
-func (e exitCode) Error() string { return fmt.Sprintf("exit code %d", int(e)) }
+func (e exitError) Error() string { return fmt.Sprintf("exit code %d", int(e)) }
 
 // base is what every long-running role starts with.
 type base struct {
@@ -201,11 +201,11 @@ func health(ctx context.Context, args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, args[0], nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, args[0], nil) //nolint:gosec // the operator gives the address
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req) //nolint:gosec // the operator gives the address
 	if err != nil {
 		return err
 	}

@@ -152,7 +152,7 @@ func setupProxy(cfg *config.Config) error {
 	}
 	dst := credentialCopy(cfg)
 	_ = os.Remove(dst)
-	if err := os.WriteFile(dst, raw, 0o400); err != nil {
+	if err := os.WriteFile(dst, raw, 0o400); err != nil { //nolint:gosec // operator-set directory, fixed name
 		return fmt.Errorf("write credentials: %w", err)
 	}
 	return errors.Join(os.Chown(dst, ProxyUID, ProxyUID), os.Chown(dir, ProxyUID, ProxyUID), os.Chmod(dir, 0o700)) //nolint:gosec // a directory

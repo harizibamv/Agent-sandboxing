@@ -1,0 +1,33 @@
+# Run with: go -C tools tool task <name>   (or `task <name>` if Task is installed)
+version: "3"
+vars:
+  TOOL: go tool -modfile=../../tools/go.mod
+  LINT_IMAGE: golangci/golangci-lint:v2.16.0
+  GO_IMAGE: golang:1.27-bookworm
+tasks:
+  default: { cmds: [task --list], silent: true }
+  up: { desc: Build and start the stack, cmds: [docker compose up -d --build --wait] }
+  down: { desc: Stop the stack and keep its data, cmds: [docker compose down] }
+  demo: { desc: Run the hostile pull request, cmds: [docker compose --profile demo build -q demo, docker compose run --rm -T demo] }
+  token: { desc: Print a development token, cmds: ["docker compose exec -T api /sandbox token {{.CLI_ARGS}}"], silent: true }
+  check: { desc: Every check that needs no running stack, deps: [format, vet, lint, test:unit, test:race, test:integration, test:host, vuln] }
+  format:
+    dir: apps/backend
+    cmds: ['test -z "$(gofmt -l .)"']
+  vet:
+    dir: apps/backend
+    cmds: ["go build ./...", "go vet -tags integration,e2e ./...", "GOOS=linux go vet -tags integration,e2e,sandboxhost ./..."]
+  lint: { cmds: ["bash deploy/in-container.sh {{.LINT_IMAGE}} golangci-lint run ./..."] }
+  vuln: { dir: apps/backend, cmds: ["{{.TOOL}} govulncheck ./..."] }
+  test:unit: { dir: apps/backend, cmds: ["go test ./..."] }
+  test:race: { cmds: ["bash deploy/in-container.sh {{.GO_IMAGE}} go test -race ./..."] }
+  test:integration: { desc: Repositories and API with real PostgreSQL and Redis, dir: apps/backend, cmds: ["go test -tags integration -count=1 -timeout 120s ./internal/integration"] }
+  test:host:
+    desc: Sandbox drivers and probes in a privileged container
+    cmds:
+      - docker build -q -t agent-sandboxing-host-base:dev -f deploy/Dockerfile --target host-base .
+      - bash deploy/test-host.sh
+  probe: { dir: apps/backend, env: { GOOS: linux, CGO_ENABLED: "0" }, cmds: ["go build -trimpath -ldflags='-s -w' -o ../../tmp/sandbox-probe ./cmd/sandbox-probe"] }
+  test:e2e: { desc: Runs on the live stack and kills its processes, deps: [up, probe], dir: apps/backend, cmds: ["go test -tags e2e -count=1 -timeout 420s ./internal/e2e"] }
+  test:failure: { desc: Every failure test with one command, cmds: [{ task: test:host }, { task: test:e2e }] }
+  migration:new: { desc: "Create a migration: task migration:new -- name", dir: apps/backend/internal/database/migrations, cmds: ["go tool -modfile=../../../../../tools/go.mod tern new {{.CLI_ARGS}}"] }

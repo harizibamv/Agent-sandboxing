@@ -1,0 +1,48 @@
+groups:
+  - name: sandbox
+    rules:
+      - alert: ComponentStopped
+        expr: time() - max by (component) (sandbox_heartbeat_timestamp_seconds) > 15
+        for: 15s
+        labels: { severity: page }
+        annotations: { summary: "{{ $labels.component }} has no heartbeat", runbook: "docs/RUNBOOK.md#componentstopped" }
+      - alert: TargetDown
+        expr: up == 0
+        for: 30s
+        labels: { severity: page }
+        annotations: { summary: "{{ $labels.instance }} does not answer", runbook: "docs/RUNBOOK.md#componentstopped" }
+      - alert: TeardownFailing
+        expr: increase(sandbox_teardown_failures_total[5m]) > 0
+        labels: { severity: page }
+        annotations: { summary: "Teardown step {{ $labels.step }} failed", runbook: "docs/RUNBOOK.md#teardownfailing" }
+      - alert: OrphansRemoved
+        expr: increase(sandbox_orphans_removed_total[10m]) > 0
+        labels: { severity: ticket }
+        annotations: { summary: "The reaper removed sandboxes that hostd had left", runbook: "docs/RUNBOOK.md#orphansremoved" }
+      - alert: DeadlineLate
+        expr: histogram_quantile(0.99, sum by (le) (rate(sandbox_deadline_overrun_seconds_bucket[10m]))) > 5
+        labels: { severity: page }
+        annotations: { summary: "Deadlines are enforced more than 5 s late", runbook: "docs/RUNBOOK.md#deadlinelate" }
+      - alert: OutboxBacklog
+        expr: sandbox_outbox_oldest_seconds > 30
+        for: 30s
+        labels: { severity: page }
+        annotations: { summary: "Runs are not reaching the queue", runbook: "docs/RUNBOOK.md#outboxbacklog" }
+      - alert: RateLimitWithoutRedis
+        expr: increase(sandbox_rate_limit_fallback_total[1m]) > 0
+        labels: { severity: ticket }
+        annotations: { summary: "Redis is not reachable; stricter local rate limits are active", runbook: "docs/RUNBOOK.md#ratelimitwithoutredis" }
+      - alert: WarmPoolEmpty
+        expr: sandbox_warm_pool_ready == 0
+        for: 2m
+        labels: { severity: ticket }
+        annotations: { summary: "No warm sandbox for 2 minutes; starts are cold", runbook: "docs/RUNBOOK.md#warmpoolempty" }
+      - alert: InfraErrors
+        expr: sum(increase(sandbox_runs_total{state="infra_error"}[10m])) > 3
+        labels: { severity: page }
+        annotations: { summary: "Several runs ended because of us, not because of their code", runbook: "docs/RUNBOOK.md#infraerrors" }
+      - alert: ManyDenials
+        expr: sum by (source, type) (rate(sandbox_denials_total[10m])) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "Many refusals of type {{ $labels.type }}. This is not proof of an attack", runbook: "docs/RUNBOOK.md#manydenials" }

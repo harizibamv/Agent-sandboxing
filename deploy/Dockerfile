@@ -25,6 +25,9 @@ RUN go mod download
 COPY apps/backend/ ./
 ENV CGO_ENABLED=0
 RUN --mount=type=cache,target=/root/.cache/go-build go build -trimpath -ldflags='-s -w' -o /out/ ./cmd/...
+# HOST_RACE=1 builds the host's binary with the race detector, for the end-to-end tests.
+ARG HOST_RACE=0
+RUN --mount=type=cache,target=/root/.cache/go-build if [ "$HOST_RACE" = 1 ]; then CGO_ENABLED=1 go build -race -o /out/sandbox-host ./cmd/sandbox; else cp /out/sandbox /out/sandbox-host; fi
 # The blob directories are shared by group between the API, the worker and the host.
 RUN mkdir -p /blobs/input /blobs/log /blobs/artifact && chown -R 64200:64200 /blobs && chmod -R 2770 /blobs && mkdir -m 0755 /ca
 
@@ -46,6 +49,6 @@ COPY --from=build /out/demo /out/sandbox-probe /
 ENTRYPOINT ["/demo"]
 
 FROM host-base AS host
-COPY --from=build /out/sandbox /usr/local/bin/sandbox
+COPY --from=build /out/sandbox-host /usr/local/bin/sandbox
 COPY --from=build /out/sandbox-guest /opt/sandbox/rootfs/node/sbin/sandbox-guest
 ENTRYPOINT ["/usr/local/bin/sandbox", "host"]

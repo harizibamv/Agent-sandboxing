@@ -115,6 +115,17 @@ services:
     mem_limit: 2560m
     restart: unless-stopped
 
+  # docker compose --profile metrics up -d
+  prometheus:
+    <<: *common
+    profiles: [metrics]
+    image: prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=1d"]
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./deploy/alerts.yml:/etc/prometheus/alerts.yml:ro"]
+    tmpfs: ["/prometheus:uid=65534,gid=65534"]
+    ports: ["127.0.0.1:18704:9090"]
+    mem_limit: 192m
+
 networks:
   default:
     ipam: { config: [{ subnet: 172.31.187.0/24 }] }

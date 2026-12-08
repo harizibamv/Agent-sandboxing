@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/x509"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -243,7 +242,7 @@ func TestR2_RedirectsAreCheckedAndNeverFollowed(t *testing.T) {
 	r := newRig(t, func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
 		w.Header().Set("Location", loc.Load().(string))
-		w.WriteHeader(302)
+		w.WriteHeader(http.StatusFound)
 	})
 	for _, bad := range []string{"http://169.254.169.254/latest", "https://evil.example/pkg/x", "/admin", "//evil.example/pkg", "https://example.com:8443/pkg/x", "file:///etc/passwd"} {
 		loc.Store(bad)
@@ -274,7 +273,7 @@ func TestR2_DNSRebinding(t *testing.T) {
 	cancel()
 	_, err = r.p.transport(rule, a).DialContext(ctx, "tcp", "127.0.0.1:443")
 	var op *net.OpError
-	require.True(t, errors.As(err, &op))
+	require.ErrorAs(t, err, &op)
 	require.Equal(t, "93.184.216.34:443", op.Addr.String(), "the dialler ignores the name and uses the checked address")
 	require.EqualValues(t, 1, dns.calls.Load())
 }
