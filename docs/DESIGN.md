@@ -148,7 +148,7 @@ One PostgreSQL primary with a standby is enough. Log and artifact bytes stay out
 ### 3.4 This laptop
 
 The Compose stack is capped at 3.6 GiB: PostgreSQL 512 MiB, Redis 128, API 256, worker 128, fake
-upstreams 64, and the host service with all its sandboxes 2,560. With 128 to 256 MiB per sandbox,
+upstreams 64, and the host service with all its sandboxes 2,560. With 256 MiB per sandbox (the smallest allowed),
 expect roughly **10 at once**. That is an estimate, not a result, and it says nothing about 300.
 
 ---
@@ -288,7 +288,7 @@ the Docker socket.
 
 | Protection | Setting | Enforced by |
 |---|---|---|
-| User | Fixed non-root UID and GID, `no_new_privs`, no setuid files in the image | Sentry |
+| User | Non-root UID and GID, different for every sandbox on the host, `no_new_privs`, no setuid files in the image | Sentry |
 | Capabilities | All sets empty | Sentry |
 | System calls | Default-deny list; blocks ptrace, mount, bpf, kexec, io_uring, raw sockets | Sentry, plus gVisor's own host filter |
 | Root filesystem | Read-only | Host and Sentry |
@@ -296,8 +296,8 @@ the Docker socket.
 | `/tmp` | tmpfs, bounded, `noexec,nosuid,nodev` | Sentry, charged to the host cgroup |
 | CPU | `cpu.max` | Host cgroup |
 | Memory | `memory.max`, `memory.swap.max=0`, `memory.oom.group=1` | Host cgroup |
-| Processes, soft | `RLIMIT_NPROC` 256, gives `EAGAIN` | Sentry |
-| Processes, hard | `pids.max`, set above the soft limit; exact value measured in milestone 2 | Host cgroup |
+| Processes, soft | `RLIMIT_NPROC`: 1 per 5 MiB of memory, from 64 to 256; gives `EAGAIN`. Measured: a small process costs gVisor 3.3 to 4.1 MiB, so a fixed 256 ran a 256 MiB sandbox out of memory first | Sentry |
+| Processes, hard | `pids.max`, 2,048. The fork bomb peaked at 140 to 200 host threads | Host cgroup |
 | Open files | `RLIMIT_NOFILE` 1,024 | Sentry |
 | Time | Limit per command and per run | Host timer |
 | Output | 1 MiB per run, then discarded and marked as truncated | Host service |

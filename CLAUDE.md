@@ -28,7 +28,8 @@ Each rule has at least one test named after it, for example `TestR4_...`.
 
 ## Commands
 
-None exist yet. Milestone 1 adds `Taskfile.yml`; list the real commands here then.
+No `Taskfile.yml` yet. Unit tests: `go test ./...` in `apps/backend`. Privileged driver tests:
+`bash deploy/test-host.sh [pattern]` (needs the host base image, see `docs/PROGRESS.md`).
 
 Checks for every milestone: `gofmt`, `go vet`, `golangci-lint`, `go build ./...`, unit tests,
 integration tests (Testcontainers), race detector (in Linux), `govulncheck`.
