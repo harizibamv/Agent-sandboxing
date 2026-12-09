@@ -1,5 +1,5 @@
 #!/bin/bash
-# Load tests. Usage: load.sh start | hold | rate [duration] | all. Results go to tmp/load-*.log.
+# Load tests. Usage: load.sh start | hold [counts] | rate [duration] | all. Results go to tmp/load-*.log.
 # It changes the settings of this project's host container and puts them back at the end.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,11 +25,11 @@ start() {
   done
 }
 hold() {
-  for n in 16 32 64 96; do
+  for n in ${*:-32 96 160 192 224}; do
     host SANDBOX_SLOTS=$n SANDBOX_WARM_POOL=0
     echo "== $n sandboxes of 1 vCPU and 256 MiB"
-    $gen hold -n $n -seconds 30 & p=$!
-    sleep 22; docker stats --no-stream --format 'host container: {{.MemUsage}} CPU {{.CPUPerc}}' agent-sandboxing-host-1; wait $p || true
+    $gen hold -n $n -seconds 45 & p=$!
+    sleep 40; docker stats --no-stream --format 'host container: {{.MemUsage}} CPU {{.CPUPerc}}' agent-sandboxing-host-1; wait $p || true
   done
 }
 rate() {
@@ -40,7 +40,7 @@ rate() {
 }
 case "${1:-all}" in
   start) start 2>&1 | tee tmp/load-start.log ;;
-  hold) hold 2>&1 | tee tmp/load-hold.log ;;
+  hold) hold "${@:2}" 2>&1 | tee tmp/load-hold.log ;;
   rate) rate "${2:-10m}" 2>&1 | tee tmp/load-rate.log ;;
   all) "$0" start; "$0" hold; "$0" rate ;;
   *) echo "usage: load.sh start|hold|rate|all" >&2; exit 2 ;;

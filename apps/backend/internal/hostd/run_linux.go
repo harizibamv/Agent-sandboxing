@@ -208,9 +208,14 @@ func (s *session) unpack(ctx context.Context) *outcome {
 	case errors.As(err, &bad):
 		s.security(s.inst.ID, s.run, []model.SecurityEvent{{Source: model.SourceGate, Type: "input_rejected", Detail: map[string]any{"message": bad.Message}}})
 		return &outcome{model.RunFailed, "input_rejected", false}
-	default:
-		s.log.Warn().Err(err).Msg("unpack failed")
+	case errors.Is(err, hostops.ErrNoSpace):
 		return &outcome{model.RunFailed, "input_does_not_fit", false}
+	default:
+		if o := s.lost(); o.reason == "out_of_memory" {
+			return o
+		}
+		s.log.Error().Err(err).Msg("unpack failed")
+		return &outcome{model.RunInfraError, "unpack_failed", false}
 	}
 }
 

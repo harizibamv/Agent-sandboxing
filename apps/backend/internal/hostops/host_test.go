@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"fmt"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -385,6 +387,12 @@ func TestUnpackIsConfined(t *testing.T) {
 	var bad *BadInputError
 	require.ErrorAs(t, host.Unpack(ctx, b.ID, bytes.NewReader(tarball(t, "l", "", tar.TypeSymlink))), &bad)
 	require.ErrorAs(t, host.Unpack(ctx, b.ID, strings.NewReader("junk")), &bad)
+	big := make([]byte, 140<<20) // the workspace of this size of sandbox has 128 MiB
+	_, _ = rand.Read(big[:4<<20])
+	for i := 4 << 20; i < len(big); i += 4 << 20 {
+		copy(big[i:], big[:4<<20])
+	}
+	require.ErrorIs(t, host.Unpack(ctx, b.ID, bytes.NewReader(tarball(t, "big", string(big), tar.TypeReg))), ErrNoSpace)
 }
 
 func TestR6_TeardownOrderAndNothingLeft(t *testing.T) {
@@ -464,4 +472,30 @@ func TestR7_MissingProtectionStopsTheHost(t *testing.T) {
 	require.ErrorIs(t, err, ErrProtectionMissing)
 	_, err = NewDriver(&config.Config{Primary: config.Primary{Env: "production"}, Host: config.HostConfig{Driver: "runc-dev"}})
 	require.ErrorIs(t, err, ErrProtectionMissing)
+}
+
+// Creating a network namespace ends its OS thread. That must not end a helper process started by the same thread.
+func TestUnpackSurvivesParallelCreation(t *testing.T) {
+	b := newBox(t, 256)
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	defer func() { close(stop); wg.Wait() }()
+	for i := range 4 {
+		wg.Go(func() {
+			for n := 0; ; n++ {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				p := filepath.Join(t.TempDir(), fmt.Sprint("ns", i, "-", n))
+				if createNetns(p) == nil {
+					_ = unmount(p)
+				}
+			}
+		})
+	}
+	for i := range 150 {
+		require.NoError(t, host.Unpack(context.Background(), b.ID, bytes.NewReader(tarball(t, fmt.Sprint("f", i), "x", tar.TypeReg))), "round %d", i)
+	}
 }

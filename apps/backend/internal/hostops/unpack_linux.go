@@ -7,7 +7,11 @@ import (
 	"os"
 
 	"agent-sandboxing/backend/internal/gate"
+
+	"golang.org/x/sys/unix"
 )
+
+const exitNoSpace = 66
 
 // UnpackMain is the body of the unprivileged `unpack` helper. It returns the exit code.
 func UnpackMain(dir string) int {
@@ -20,6 +24,9 @@ func UnpackMain(dir string) int {
 	fmt.Fprintln(os.Stderr, err)
 	if errors.Is(err, gate.ErrBadArchive) {
 		return ExitBadArchive
+	}
+	if errors.Is(err, unix.ENOSPC) {
+		return exitNoSpace
 	}
 	return 1
 }

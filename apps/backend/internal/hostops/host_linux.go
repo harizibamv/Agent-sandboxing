@@ -290,15 +290,20 @@ func (h *Host) Unpack(ctx context.Context, id uuid.UUID, archive io.Reader) erro
 	cmd.Env = []string{"PATH=" + safePath, "GOMAXPROCS=1", "GOMEMLIMIT=32MiB"}
 	cmd.Dir = "/"
 	cmd.Stdin = archive
+	// No Pdeathsig: it fires when the starting *thread* ends, and createNetns ends threads. The helper has a timeout and
+	// is in the sandbox's cgroup, which teardown kills.
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Credential:  &syscall.Credential{Uid: uid, Gid: uid},
-		UseCgroupFD: true, CgroupFD: int(cg.Fd()), Pdeathsig: syscall.SIGKILL, Cloneflags: syscall.CLONE_NEWNET | syscall.CLONE_NEWIPC,
+		UseCgroupFD: true, CgroupFD: int(cg.Fd()), Cloneflags: syscall.CLONE_NEWNET | syscall.CLONE_NEWIPC,
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == ExitBadArchive {
 			return &BadInputError{Message: string(out[:min(len(out), 200)])}
+		}
+		if errors.As(err, &exit) && exit.ExitCode() == exitNoSpace {
+			return ErrNoSpace
 		}
 		return fmt.Errorf("unpack: %w: %s", err, out[:min(len(out), 200)])
 	}
@@ -307,6 +312,9 @@ func (h *Host) Unpack(ctx context.Context, id uuid.UUID, archive io.Reader) erro
 
 // ExitBadArchive is the helper's exit code for an archive it rejected.
 const ExitBadArchive = 65
+
+// ErrNoSpace means that the input does not fit into the workspace.
+var ErrNoSpace = errors.New("the workspace is full")
 
 // BadInputError means the archive itself was rejected.
 type BadInputError struct{ Message string }
