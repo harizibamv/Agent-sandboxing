@@ -60,10 +60,11 @@ Each API process now allows a quarter of the normal rate. Live output is off as 
 
 ### WarmPoolEmpty
 Runs still start, but cold. Look for "cannot create a pool sandbox" in the host log. The usual cause is memory.
+With `WARM_POOL=0` this alert is always on: silence it.
 
 ### InfraErrors
 Read the `reason` in "run finished" lines. `host_lost`: see OrphansRemoved. `network_unavailable`: the proxy ended during an
-install. `input_unavailable` or `export_unavailable`: the blob volume is full or not readable.
+install. `unpack_failed`: read the error in the "unpack failed" line. `input_unavailable` or `export_unavailable`: the blob volume is full or not readable.
 These runs are not repeated automatically, because hostile code may already have used the network.
 
 ### ManyDenials

@@ -40,4 +40,149 @@ That is about 12.5 MiB of real memory per idle sandbox.
 The first try of this test found a bug: 1 of 160 runs failed because a helper process was killed when an unrelated thread of `hostd`
 ended. It is fixed and has a regression test (`TestUnpackSurvivesParallelCreation`). The table shows the runs after the fix.
 
-RATE_SECTION
+## Steady rate for 10 minutes
+
+One new run per second for 10 minutes, gVisor, 4 slots, a pool of 2 warm sandboxes.
+
+| | Result |
+|---|---|
+| Runs | 600 of 600 succeeded, 1.00 per second |
+| Warm starts | 600 of 600; p50 37 ms, p95 180 ms, p99 373 ms, max 460 ms |
+| Request to end | p50 311 ms, p95 618 ms, p99 885 ms, max 1,222 ms |
+| Teardown | all within 2.5 s, mean 0.2 s |
+| Left on the host afterwards | 2 state folders, 2 cgroups, 2 network links, 2 gVisor containers: exactly the 2 warm sandboxes |
+| Left in the database | 2 live sandboxes (the pool), 0 open quota reservations |
+| Orphans the reaper had to remove | **0** |
+
+One per second is the rate that was tested, not the highest possible rate.
+
+This is the second attempt. The first was stopped after a few minutes, because Windows ran out of memory and ended the load generator.
+The load generator therefore ran in a small container this time, on the same network as the API, and not on Windows like in the
+other tests. In the first attempt 43 runs ended as `host_lost`. They were left over from the test with 224 sandboxes, and the
+host container was restarted under them. They were recorded as our error, and their quota came back.
+
+## Failure tests
+
+One command: `go -C tools tool task test:failure`. All passed on the final build.
+
+End-to-end, on the live stack:
+
+```
+--- PASS: TestR6_KillEachProcessAtEachStage (152.27s)
+  - PASS: TestR6_KillEachProcessAtEachStage/hostd_while_starting (12.49s)
+  - PASS: TestR6_KillEachProcessAtEachStage/hostd_during_install (12.27s)
+  - PASS: TestR6_KillEachProcessAtEachStage/hostd_during_test (9.08s)
+  - PASS: TestR6_KillEachProcessAtEachStage/hostd_while_finalizing (29.33s)
+  - PASS: TestR6_KillEachProcessAtEachStage/proxy_during_install (8.81s)
+  - PASS: TestR6_KillEachProcessAtEachStage/proxy_during_test (12.55s)
+  - PASS: TestR6_KillEachProcessAtEachStage/reaper_during_test (11.13s)
+  - PASS: TestR6_KillEachProcessAtEachStage/hostd,_proxy_and_reaper (5.91s)
+  - PASS: TestR6_KillEachProcessAtEachStage/api_and_worker_during_test (13.05s)
+  - PASS: TestR6_KillEachProcessAtEachStage/the_whole_host (37.65s)
+--- PASS: TestR5_ReaperEnforcesTheDeadlineAlone (6.74s)
+--- PASS: TestR7_HostRefusesToWorkWithoutItsFirewall (45.10s)
+--- PASS: TestRuns (22.31s)
+  - PASS: TestRuns/group (0.00s)
+      - PASS: TestRuns/group/TestR5_guest_that_ignores_termination (9.79s)
+      - PASS: TestRuns/group/cancel (11.08s)
+      - PASS: TestRuns/group/output_flood (11.17s)
+      - PASS: TestRuns/group/bad_input (11.57s)
+      - PASS: TestRuns/group/TestR8_out_of_memory_comes_from_host_evidence (12.67s)
+      - PASS: TestRuns/group/reported_exit_code_decides (12.70s)
+      - PASS: TestRuns/group/TestR1_no_credential_in_the_sandbox_or_its_output (14.04s)
+      - PASS: TestRuns/group/TestR2_the_test_command_has_no_network (14.93s)
+      - PASS: TestRuns/group/TestR3_two_tenants_side_by_side (21.27s)
+--- PASS: TestR3_NoSandboxServedTwoRuns (0.03s)
+ok  	agent-sandboxing/backend/internal/e2e	227.243s
+```
+
+Driver tests and probes, in a privileged container:
+
+```
+# gvisor
+--- PASS: TestR7_HostCheckPasses (0.20s)
+--- PASS: TestR6_TeardownOrderAndNothingLeft (2.05s)
+--- PASS: TestR6_DestroyHandlesPartialCreation (0.56s)
+--- PASS: TestR7_MissingProtectionStopsTheHost (3.25s)
+--- PASS: TestUnpackSurvivesParallelCreation (15.95s)
+--- PASS: TestMeasureProcessCost (10.18s)
+--- PASS: TestBackgroundProcessesEndWithTheirCommand (2.97s)
+--- PASS: TestR5_SystemCallsAndIdentity (3.56s)
+--- PASS: TestR2_LinkIsDownUntilBound (4.46s)
+--- PASS: TestR2_NoPathExceptTheProxy (10.13s)
+--- PASS: TestR5_ForkBombIsContainedAndTheRunGoesOn (11.87s)
+--- PASS: TestR1_SeededMarkersAreNotInTheSandbox (2.70s)
+--- PASS: TestR5_MemoryLimitKillsTheWholeSandbox (15.46s)
+--- PASS: TestR3_NeighboursCannotSeeEachOther (4.47s)
+--- PASS: TestR4_ExportFromALiveSandbox (1.95s)
+--- PASS: TestR5_GuestThatIgnoresTerminationIsKilled (2.96s)
+--- PASS: TestUnpackIsConfined (12.10s)
+--- PASS: TestR5_DiskInodesAndDescriptors (35.81s)
+
+# runc-dev
+--- PASS: TestR7_HostCheckPasses (0.12s)
+--- PASS: TestR6_TeardownOrderAndNothingLeft (1.40s)
+--- PASS: TestR6_DestroyHandlesPartialCreation (0.77s)
+--- PASS: TestR7_MissingProtectionStopsTheHost (1.97s)
+--- PASS: TestUnpackSurvivesParallelCreation (16.00s)
+--- PASS: TestMeasureProcessCost (8.33s)
+--- PASS: TestR1_SeededMarkersAreNotInTheSandbox (1.62s)
+--- PASS: TestR5_SystemCallsAndIdentity (2.23s)
+--- PASS: TestR2_LinkIsDownUntilBound (3.08s)
+--- PASS: TestR4_ExportFromALiveSandbox (1.84s)
+--- PASS: TestBackgroundProcessesEndWithTheirCommand (1.60s)
+--- PASS: TestR3_NeighboursCannotSeeEachOther (5.06s)
+--- PASS: TestR2_NoPathExceptTheProxy (4.89s)
+--- PASS: TestR5_GuestThatIgnoresTerminationIsKilled (4.92s)
+--- PASS: TestR5_ForkBombIsContainedAndTheRunGoesOn (3.67s)
+--- PASS: TestR5_MemoryLimitKillsTheWholeSandbox (10.67s)
+--- PASS: TestR5_DiskInodesAndDescriptors (16.14s)
+--- PASS: TestUnpackIsConfined (22.85s)
+```
+
+## Raw output of the load tests
+
+```
+== gvisor, cold, one at a time
+runs 60 in 39 s (1.55 per second), failed 0
+start, cold:    n=60 p50=279 p95=556 p99=960 max=960 ms
+start, warm:    none
+request to end: n=60 p50=621 p95=1048 p99=1352 max=1352 ms
+== gvisor, warm, one at a time
+runs 60 in 43 s (1.38 per second), failed 0
+start, cold:    none
+start, warm:    n=60 p50=44 p95=105 p99=162 max=162 ms
+request to end: n=60 p50=316 p95=624 p99=824 max=824 ms
+== runc-dev, cold, one at a time
+runs 60 in 21 s (2.92 per second), failed 0
+start, cold:    n=60 p50=123 p95=198 p99=407 max=407 ms
+start, warm:    none
+request to end: n=60 p50=318 p95=523 p99=615 max=615 ms
+== runc-dev, warm, one at a time
+runs 60 in 43 s (1.40 per second), failed 0
+start, cold:    none
+start, warm:    n=60 p50=54 p95=154 p99=190 max=190 ms
+request to end: n=60 p50=327 p95=445 p99=780 max=780 ms
+
+== 32 sandboxes of 1 vCPU and 256 MiB
+host container: 428.1MiB / 2.5GiB CPU 23.73%
+requested 32, running at the same time 32, results map[succeeded :32]
+== 96 sandboxes of 1 vCPU and 256 MiB
+host container: 1.201GiB / 2.5GiB CPU 52.71%
+requested 96, running at the same time 96, results map[succeeded :96]
+== 160 sandboxes of 1 vCPU and 256 MiB
+host container: 1.96GiB / 2.5GiB CPU 68.55%
+requested 160, running at the same time 160, results map[succeeded :160]
+== 192 sandboxes of 1 vCPU and 256 MiB
+host container: 2.325GiB / 2.5GiB CPU 59.08%
+requested 192, running at the same time 192, results map[succeeded :192]
+== 224 sandboxes of 1 vCPU and 256 MiB
+host container: 2.494GiB / 2.5GiB CPU 817.19%
+loadgen: waiting: context deadline exceeded
+
+== 1 run per second for 10m, 4 slots, pool of 2
+runs 600 in 600 s (1.00 per second), failed 0
+start, cold:    none
+start, warm:    n=600 p50=37 p95=180 p99=373 max=460 ms
+request to end: n=600 p50=311 p95=618 p99=885 max=1222 ms
+```

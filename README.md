@@ -27,7 +27,7 @@ The demo sends a hostile pull request. Its install script tries six attacks:
 | Export a link to `/etc/shadow` | Artifact gate |
 
 The tests still finish, a clean patch is exported as *untrusted*, and the sandbox is destroyed. The API documentation is at
-<http://127.0.0.1:18700/docs>; `docker compose exec -T api /sandbox token` prints a token for it.
+<http://127.0.0.1:18700/docs>; `docker compose exec -T api ./sandbox token` prints a token for it.
 `docker compose down` stops the stack.
 
 ## How it works
@@ -71,8 +71,14 @@ The reasons, and what was rejected, are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Results
 
-**The load tests have not been run yet**, so there are no start times or throughput numbers here. `deploy/load.sh` is ready.
-The functional and failure tests have been run; [docs/PROGRESS.md](docs/PROGRESS.md) has their state.
+Measured on one laptop that was running other projects too. [docs/RESULTS.md](docs/RESULTS.md) has the method, the conditions and the raw output.
+
+| Measurement | Result |
+|---|---|
+| gVisor start, cold | p50 279 ms, p95 556 ms, p99 960 ms |
+| gVisor start, warm | p50 44 ms, p95 105 ms, p99 162 ms |
+| Idle sandboxes at the same time | 192 in a 2.5 GiB host container; 224 was too many |
+| One run per second for 10 minutes | 600 of 600 succeeded, 0 orphans |
 
 ## Known limits
 

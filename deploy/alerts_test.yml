@@ -1,0 +1,28 @@
+# Run with: go -C tools tool task alerts
+rule_files: [alerts.yml]
+evaluation_interval: 30s
+tests:
+  - name: the pool gauge of processes without a pool raises nothing
+    interval: 30s
+    input_series:
+      - { series: 'sandbox_warm_pool_ready{job="host",instance="host:9090"}', values: '2x20' }
+      - { series: 'sandbox_warm_pool_ready{job="host",instance="host:9091"}', values: '0x20' }
+      - { series: 'sandbox_warm_pool_ready{job="api",instance="api:9090"}', values: '0x20' }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: WarmPoolEmpty, exp_alerts: [] }
+  - name: an empty pool on the host raises the alert
+    interval: 30s
+    input_series:
+      - { series: 'sandbox_warm_pool_ready{job="host",instance="host:9090"}', values: '0x20' }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="WarmPoolEmpty",alertstate="firing"})
+        eval_time: 5m
+        exp_samples: [{ value: 1 }]
+  - name: the first failure of a teardown step raises the alert
+    interval: 30s
+    input_series:
+      - { series: 'sandbox_teardown_failures_total{job="host",instance="host:9090",step="wipe"}', values: '0 0 0 1x10' }
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TeardownFailing",alertstate="firing"})
+        eval_time: 2m
+        exp_samples: [{ value: 1 }]

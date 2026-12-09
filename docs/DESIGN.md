@@ -693,8 +693,8 @@ accepts its first command. API-to-first-command time, including the queue, is re
 | Fork bomb | Process limit |
 | Export a link to `/etc/shadow` | Artifact gate |
 
-**Tools.** Only Task needs installing. Pinned versions of tern and govulncheck run through `go tool`;
-golangci-lint and k6 run as containers. Library versions are pinned in milestone 1, after reading the
+**Tools.** Nothing needs installing. Pinned versions of Task, tern and govulncheck run through
+`go -C tools tool`; golangci-lint runs as a container, and the load generator is our own `cmd/loadgen`, not k6. Library versions are pinned in milestone 1, after reading the
 current documentation for each.
 
 **Ports.** API 18700, metrics 18701, PostgreSQL 18702, Redis 18703, Prometheus 18704 (optional).

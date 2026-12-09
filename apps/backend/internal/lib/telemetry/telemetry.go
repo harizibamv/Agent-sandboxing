@@ -106,7 +106,7 @@ func NewMetrics() *Metrics {
 		return h
 	}
 	fast := []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10}
-	return &Metrics{
+	m := &Metrics{
 		Registry:      r,
 		HTTPRequests:  counter("http_requests_total", "HTTP requests.", "route", "method", "status"),
 		HTTPDuration:  histogram("http_request_seconds", "HTTP latency.", fast, "route"),
@@ -129,6 +129,14 @@ func NewMetrics() *Metrics {
 		Orphans:         counter("orphans_removed_total", "Sandboxes removed by the reaper.").WithLabelValues(),
 		Heartbeat:       gauge("heartbeat_timestamp_seconds", "Last loop of each component.", "component"),
 	}
+	// increase() does not see a series that first appears with the value 1, so the first failure would raise no alert.
+	for _, step := range []string{"stop", "revoke", "export", "terminate", "wipe", "confirm", "release", "database", "reaper"} {
+		m.TeardownRetries.WithLabelValues(step)
+	}
+	for _, reason := range []string{"host_shutdown", "input_unavailable", "network_not_detached", "network_unavailable", "unpack_failed"} {
+		m.Runs.WithLabelValues("infra_error", reason)
+	}
+	return m
 }
 
 // ServeMetrics runs the metrics listener until ctx ends.

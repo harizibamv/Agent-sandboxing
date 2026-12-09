@@ -9,8 +9,9 @@ tasks:
   up: { desc: Build and start the stack, cmds: [docker compose up -d --build --wait] }
   down: { desc: Stop the stack and keep its data, cmds: [docker compose down] }
   demo: { desc: Run the hostile pull request, cmds: [docker compose --profile demo build -q demo, docker compose run --rm -T demo] }
-  token: { desc: Print a development token, cmds: ["docker compose exec -T api /sandbox token {{.CLI_ARGS}}"], silent: true }
-  check: { desc: Every check that needs no running stack, deps: [format, vet, lint, test:unit, test:race, test:integration, test:host, vuln] }
+  token: { desc: Print a development token, cmds: ["docker compose exec -T api ./sandbox token {{.CLI_ARGS}}"], silent: true }
+  alerts: { desc: Tests of the alert rules, cmds: ["docker run --rm -v {{.ROOT_DIR}}/deploy:/rules:ro --entrypoint promtool prom/prometheus:v3.17.0 test rules /rules/alerts_test.yml"] }
+  check: { desc: Every check that needs no running stack, deps: [format, vet, lint, alerts, test:unit, test:race, test:integration, test:host, vuln] }
   format:
     dir: apps/backend
     cmds: ['test -z "$(gofmt -l .)"']
