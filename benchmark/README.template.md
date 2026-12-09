@@ -4,7 +4,58 @@ A Go service that runs untrusted code for AI agents, built with gVisor, PostgreS
 
 **The problem.** An agent that reviews a pull request has to run its install script and its tests. That code is written by a stranger. It can look for credentials, call the cloud metadata address, attack the kernel, fill the machine, or leave a file that hurts whoever opens it.
 
-**Contents:** [Architecture](#system-architecture--design) · [Design metrics](#design-metrics) · [Benchmarks](#performance-benchmarks--results) · [Trade-offs](#design-trade-offs) · [Quick start](#quick-start) · [API](#api) · [Testing](#testing) · [Limits](#known-limits)
+**Contents:** [From problem to design](#from-a-simple-problem-to-the-design) · [Architecture](#system-architecture--design) · [Design metrics](#design-metrics) · [Benchmarks](#performance-benchmarks--results) · [Trade-offs](#design-trade-offs) · [Features](#features) · [Quick start](#quick-start) · [API](#api) · [Testing](#testing) · [Limits](#known-limits)
+
+## From a Simple Problem to the Design
+
+The problem sounds simple: *run the tests of a pull request and return the result.* The simple answer is one command, `docker run node npm test`. Asking "what would a hostile author do?" breaks that answer step by step, and each step adds one part of the design.
+
+```mermaid
+%%{init: {"look": "handDrawn", "theme": "neutral"}}%%
+flowchart TB
+  s0[Just run it<br/>in a container] -->|kernel bug<br/>reaches the host| s1[Second kernel:<br/>gVisor]
+  s1 -->|code steals<br/>the registry token| s2[Proxy adds the token<br/>outside the sandbox]
+  s2 -->|fork bomb, full disk,<br/>endless loop| s3[Limits enforced<br/>by the host]
+  s3 -->|exported file is<br/>a link to a secret| s4[Freeze, then check<br/>the open file]
+  s4 -->|host process crashes<br/>in the middle| s5[Reaper and<br/>recorded steps]
+  s5 -->|every start<br/>is slow| s6[Warm pool]
+```
+
+### 1. Ask what breaks the simple version
+
+| If the stranger's code... | the simple version... | so the design has |
+|---|---|---|
+| attacks the kernel | loses the whole host | gVisor, a second kernel in user space |
+| looks for tokens in env, files and memory | gives them away | no credential in the sandbox; the proxy adds it outside |
+| calls the cloud metadata address | may hand out cloud access | no route, a host firewall, and a proxy that checks the real address |
+| starts thousands of processes | slows down every other user | limits by the host's cgroup and the sandbox's kernel |
+| exports a link to `/etc/shadow` | reads the host's file | freeze first, then check the *open* file, never its name |
+| prints "all tests passed" | believes it | output is a claim, never evidence |
+
+### 2. Check the important assumptions before building
+
+| Question | What was found | Effect on the design |
+|---|---|---|
+| Does gVisor work without hardware virtualisation, inside a container? | Yes, including limits, freeze and kill | gVisor became the default |
+| Who counts processes in gVisor? | Read in its source code: the usual container limit counts gVisor's own *host threads*, not the code's processes | Two limits: a soft one inside, a hard one on the host |
+| Can a sandbox be frozen and killed as a whole? | Yes, the kernel confirms both | Export happens while the sandbox is frozen |
+| Would a microVM work here? | The hardware support is there, but a microVM was not tried. It needs its own kernel, disk, channel and export path | Left out, with room for it in the driver interface |
+
+### 3. Let the tests find what thinking missed
+
+These are real faults that testing found in this project:
+
+| What the test showed | Cause | Fix |
+|---|---|---|
+| A fork bomb ended the whole sandbox instead of failing softly | One process costs gVisor 3.3 to 4.1 MiB, so the fixed limit of 256 processes filled 256 MiB first | The process limit grows with the memory limit |
+| Processes of one sandbox counted against its neighbour | All sandboxes shared one user ID | Every sandbox has its own user ID |
+| 1 of 160 runs failed under load | A helper was killed whenever an unrelated thread ended | Setting removed; a test now repeats the case 150 times |
+| Valid archives were refused | The compression check compared the wrong numbers | It measures the real decompressed stream |
+| One alert was always on, another missed the first failure | A metric without a filter; a counter that did not exist before the first failure | Both fixed, with tests for the rules |
+
+### 4. Measure, change one thing, measure again
+
+Four setups ran under the same load. The results are in [Benchmarks](#performance-benchmarks--results).
 
 ## System Architecture & Design
 
@@ -148,6 +199,16 @@ erDiagram
   runs ||--o{ outbox : "is queued by"
 ```
 
+| Table | Purpose |
+|---|---|
+| `runs`, `run_commands` | One row for every run, and its install and test commands |
+| `sandboxes`, `hosts` | State, lease and cleanup steps of every sandbox |
+| `quota_reservations`, `tenant_quotas` | What a tenant holds and may hold |
+| `capabilities` | Hash and expiry of a sandbox's access key, never the key itself |
+| `security_events`, `run_events` | What the host saw; state changes for users (one partition per day) |
+| `inputs`, `artifacts` | Uploaded archives and exported files, always untrusted |
+| `outbox` | Messages waiting for the queue |
+
 **PostgreSQL** is the source of truth. Triggers enforce the most important rules: a sandbox is never reused, and quota is never released before the cleanup is confirmed. Row-level security separates the tenants. **Redis** holds only the queue, rate limits and live output, all of which can be lost and rebuilt or done without.
 
 ## Design Metrics
@@ -203,6 +264,16 @@ Every comparison below is between setups at the **same** number of agents. The l
 Raw data: [benchmark/results](benchmark/results). Method and more output: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Design Trade-offs
+
+### Overview
+
+| Area | Chosen | Main reason |
+|---|---|---|
+| Isolation | gVisor, one sandbox for one run | A second kernel without special hardware |
+| Data | PostgreSQL decides, Redis signals | No lost runs |
+| Network | One path, only during install | Most of a run cannot send data anywhere |
+| Credentials | Added by the proxy, outside | Nothing to steal inside |
+| Failure | Refuse or clean up, never fall back | A weaker sandbox without a warning is worse than none |
 
 ### Trade-Off #1: gVisor instead of containers or microVMs
 
@@ -353,6 +424,29 @@ Each rule has at least one test named after it. They are listed in [docs/PROGRES
 | R7 | If a protection is missing, refuse to start |
 | R8 | Output from the sandbox is never evidence |
 
+## Features
+
+**Core**
+- Runs install and test commands of an untrusted project, with live output
+- Exports chosen files after strict checks
+- Cancel at any time; repeated requests with the same `Idempotency-Key` create only one run
+
+**Security**
+- No credential in the sandbox, and one inspected way out
+- Limits on CPU, memory, processes, files, disk, output and time
+- Tenants separated by token, by query and by row-level security in the database
+- Rate limits and quotas for every tenant
+
+**Reliability**
+- Recovers when the API, worker, host, proxy or reaper process crashes, without leaving a sandbox or quota behind. A run that was hit ends as `infra_error` and is not repeated
+- Refuses to start when a protection is missing
+- Keeps waiting runs when Redis is lost
+
+**Developer experience**
+- One command to start, one command for the demo
+- Load generator, attack tests and kill tests included
+- API documentation that a test compares with the real routes
+
 ## Technology Stack
 
 | Area | Used |
@@ -366,7 +460,15 @@ Each rule has at least one test named after it. They are listed in [docs/PROGRES
 
 ## Quick Start
 
-You need Docker with Compose, on Linux or on Windows with WSL2 (x86-64). The first build downloads about 400 MB.
+### Prerequisites
+
+- Docker with Compose, on Linux or on Windows with WSL2 (x86-64)
+- About 4 GB of free memory. The first build downloads about 400 MB
+- Go 1.27 or later, only for development
+
+No `.env` file is needed: the local setup has working, public development values. Never use them in production.
+
+### Start and run the demo
 
 ```bash
 git clone https://github.com/harizibamv/System_design.git
@@ -418,7 +520,22 @@ Interactive documentation: <http://127.0.0.1:18700/docs>. Get a token with `dock
 
 ## Testing
 
-Go 1.27 or later. Nothing else needs to be installed: Task runs from the pinned tools module.
+### Load test steps
+
+| Step | Agents at the same time | Length |
+|---|---|---|
+| 1 Baseline | 5 | 20 s |
+| 2 Light | 10 | 20 s |
+| 3 Medium | 25 | 20 s |
+| 4 Heavy | 50 | 20 s |
+| 5 Stress | 100 | 20 s |
+| 6 Peak | 200 | 20 s |
+
+Each step also waits until all its runs have ended. Results are saved as JSON in `benchmark/results/`.
+
+### Commands
+
+Nothing except Go needs to be installed: Task runs from the pinned tools module.
 
 ```bash
 go -C tools tool task check          # format, vet, lint, race, unit, integration, sandbox tests, vulnerabilities
@@ -429,6 +546,10 @@ python benchmark/report.py           # fills the tables in this README from the 
 ```
 
 ## Monitoring
+
+- **Health:** `/livez` and `/readyz` on the API; Compose checks the services
+- **Logs:** structured JSON with run and trace IDs, without secrets or personal data
+- **Metrics:** start time, queue delay, warm pool, denials, limit hits, cleanup time and failures
 
 `docker compose --profile metrics up -d` starts Prometheus on port 18704 with ten alert rules. [docs/RUNBOOK.md](docs/RUNBOOK.md) says what each alert means and what to do.
 

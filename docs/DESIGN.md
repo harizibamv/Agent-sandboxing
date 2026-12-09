@@ -6,7 +6,7 @@ Every number here is labelled as one of:
 
 - **Target**: what the architecture should reach on a real cluster.
 - **Assumption**: a planning input that nobody has measured.
-- **Measured**: produced on this laptop. There are none yet; they will go in `docs/RESULTS.md`.
+- **Measured**: produced on this laptop. They are in `docs/RESULTS.md`.
 
 ---
 

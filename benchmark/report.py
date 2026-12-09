@@ -51,6 +51,15 @@ def compare(data, a):
     return "\n".join(out + ["| " + " | ".join(r) + " |" for r in rows])
 
 
+def reliability(data):
+    out = ["### System Reliability Under Stress", "", "| Setup | Runs | Failed | Success | Slowest result with 200 agents |", "|---|---|---|---|---|"]
+    for _, name in PHASES:
+        rs = [r for (n, _), r in data.items() if n == name]
+        runs, failed = sum(r["runs"] for r in rs), sum(r["failed"] for r in rs)
+        out.append(f"| {name} | {runs:,} | {failed} | {100 * (runs - failed) / runs:.1f}% | {ms(data[name, 200]['request_to_end_ms']['max'])} |")
+    return "\n".join(out)
+
+
 def main():
     data = load()
     total = sum(r["runs"] for r in data.values())
@@ -62,6 +71,7 @@ def main():
         grid(data, "Sandbox start, p50 / p95", lambda r: f"{ms(r['start_ms']['p50'])} / {ms(r['start_ms']['p95'])}"),
         grid(data, "Share of warm starts", lambda r: f"{100 * r['warm_starts'] / max(1, r['runs'] - r['failed']):.0f}%"),
         *(compare(data, a) for a in COMPARE),
+        reliability(data),
         (ROOT / "findings.md").read_text(encoding="utf-8").strip(),
     ]
     text = (ROOT / "README.template.md").read_text(encoding="utf-8")
