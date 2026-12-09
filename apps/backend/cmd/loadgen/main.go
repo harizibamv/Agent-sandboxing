@@ -3,6 +3,7 @@
 //	loadgen start  -n 60 -c 1        start times, from the host's clock
 //	loadgen hold   -n 32 -seconds 15 that many sandboxes at the same time
 //	loadgen rate   -rate 1 -for 10m  a steady rate of new runs
+//	loadgen ladder -agents 5,10,25   more agents step by step; saves one JSON file per step
 package main
 
 import (
@@ -44,6 +45,8 @@ type sample struct {
 
 type load struct {
 	clients []*client.Client
+	tenants []string
+	issue   func(auth.Identity, time.Duration) (string, error)
 	inputs  []uuid.UUID
 	next    atomic.Int64
 	mu      sync.Mutex
@@ -62,7 +65,7 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: loadgen start|hold|rate [flags]")
+		return errors.New("usage: loadgen start|hold|rate|ladder [flags]")
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	api := fs.String("api", "http://127.0.0.1:18700", "API address")
@@ -71,6 +74,12 @@ func run(ctx context.Context, args []string) error {
 	secs := fs.Int("seconds", 15, "how long each sandbox stays (hold)")
 	gap := fs.Duration("gap", 0, "pause between runs, so that the pool can refill (start)")
 	rate, length := fs.Float64("rate", 1, "runs per second (rate)"), fs.Duration("for", 10*time.Minute, "duration (rate)")
+	agents := fs.String("agents", "5,10,25,50,100,200", "agents of each step (ladder)")
+	st := step{}
+	fs.StringVar(&st.Phase, "phase", "test", "name of the result folder (ladder)")
+	fs.IntVar(&st.Slots, "slots", 0, "slots of the host, for the record (ladder)")
+	fs.IntVar(&st.Pool, "pool", 0, "warm pool of the host, for the record (ladder)")
+	dir := fs.String("out", "benchmark/results", "result folder (ladder)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -95,6 +104,8 @@ func run(ctx context.Context, args []string) error {
 		wg.Wait()
 	case "hold":
 		return l.hold(ctx, *n, *secs)
+	case "ladder":
+		return l.ladder(ctx, *agents, *length, st, *dir)
 	case "rate":
 		l.steady(ctx, *rate, *length)
 	default:
@@ -112,10 +123,11 @@ func newLoad(ctx context.Context, api, secret string) (*load, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &load{}
+	l := &load{issue: v.Issue}
 	batch := uuid.NewString()[:8]
 	for i := range tenants {
-		token, err := v.Issue(auth.Identity{TenantID: "load-" + batch + "-" + strconv.Itoa(i), UserID: "load"}, time.Hour)
+		tenant := "load-" + batch + "-" + strconv.Itoa(i)
+		token, err := v.Issue(auth.Identity{TenantID: tenant, UserID: "load"}, time.Hour)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +136,7 @@ func newLoad(ctx context.Context, api, secret string) (*load, error) {
 		if err != nil {
 			return nil, err
 		}
-		l.clients, l.inputs = append(l.clients, cl), append(l.inputs, in)
+		l.clients, l.inputs, l.tenants = append(l.clients, cl), append(l.inputs, in), append(l.tenants, tenant)
 	}
 	return l, nil
 }

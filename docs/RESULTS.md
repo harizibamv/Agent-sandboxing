@@ -61,6 +61,16 @@ The load generator therefore ran in a small container this time, on the same net
 other tests. In the first attempt 43 runs ended as `host_lost`. They were left over from the test with 224 sandboxes, and the
 host container was restarted under them. They were recorded as our error, and their quota came back.
 
+## Four setups under the same load
+
+`bash deploy/load.sh ladder PHASE SLOTS POOL` runs 5, 10, 25, 50, 100 and 200 agents, 20 seconds each. The tables and findings are in the
+[README](../README.md#performance-benchmarks--results), and the raw files in [benchmark/results](../benchmark/results). Queue wait, start and
+total time come from the server's own records. The rate includes the time to finish waiting runs.
+
+While this test was being built, two trial runs lost about 43 seconds. In one of them, the containers of all projects on the machine were
+almost silent for the same 42 seconds, so the whole Linux system had probably stopped. Those trials are not included. Since then
+`deploy/stall-watch.sh`, a clock that shares nothing with the service, runs next to every measurement. It reported no stop in any of the five rounds.
+
 ## Failure tests
 
 One command: `go -C tools tool task test:failure`. All passed on the final build.

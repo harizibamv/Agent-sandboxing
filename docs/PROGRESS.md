@@ -7,7 +7,7 @@ Last updated: 2026-12-29. All six milestones are built, and the load and failure
 | `docker compose up` plus one command | Done from a fresh clone with empty volumes. Docker's layer cache was warm, so a first start takes longer than the 14 s seen here |
 | Every rule has a passing test | Yes, see below |
 | Failure tests | Passed on the final build: driver tests for both drivers, 10 kill cases, frozen `hostd`, missing firewall |
-| Load tests | Done, see `docs/RESULTS.md` |
+| Load tests | Done, see `docs/RESULTS.md`. Four setups compared under the same load, see the README |
 | OpenAPI matches the routes | `TestOpenAPIMatchesTheRoutes` |
 | CI | `.github/workflows/ci.yml` is written; it has **never run**, because nothing is pushed |
 | Runbook, alerts, threat model, README | Written. Prometheus scrapes all five targets; the alert rules load, and `deploy/alerts_test.yml` tests two of the ten |

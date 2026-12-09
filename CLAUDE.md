@@ -29,7 +29,8 @@ Each rule has at least one test named after it, for example `TestR4_...`.
 ## Commands
 
 Run tasks with `go -C tools tool task <name>`; `--list` shows them. Main ones: `up`, `demo`, `check`,
-`test:unit`, `test:integration`, `test:host`, `test:failure`. Load tests: `bash deploy/load.sh`.
+`test:unit`, `test:integration`, `test:host`, `test:failure`. Load tests: `bash deploy/load.sh`. `README.md` is generated: edit `benchmark/README.template.md`,
+then run `python benchmark/report.py`.
 
 Checks for every milestone: `gofmt`, `go vet`, `golangci-lint`, `go build ./...`, unit tests,
 integration tests (Testcontainers), race detector (in Linux), `govulncheck`.
@@ -55,5 +56,5 @@ integration tests (Testcontainers), race detector (in Linux), `govulncheck`.
 - Compose project `agent-sandboxing`, host ports 18700 to 18799, whole stack under 4 GB.
 - Stop only containers and processes you started. Ask before installing anything.
 - Hostile samples run only inside this project's sandboxes, against local targets.
-- Commit locally, never push. `docs/architecture/*.jpg` is third-party work and stays out of Git.
+- Push only to `harizibamv/System_design`, and only when asked. `docs/architecture/*.jpg` is third-party work and stays out of Git.
 - Do not use any real food-delivery company's name or branding.

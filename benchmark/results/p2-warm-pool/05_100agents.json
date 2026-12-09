@@ -1,0 +1,30 @@
+{
+  "phase": "p2-warm-pool",
+  "slots": 4,
+  "warm_pool": 4,
+  "agents": 100,
+  "began": "2026-12-29T11:11:17.6370076Z",
+  "seconds": 28.1966513,
+  "runs": 280,
+  "failed": 0,
+  "warm_starts": 108,
+  "runs_per_second": 9.930257214621795,
+  "queue_wait_ms": {
+    "p50": 8850,
+    "p95": 10636,
+    "p99": 11395,
+    "max": 11566
+  },
+  "start_ms": {
+    "p50": 118,
+    "p95": 249,
+    "p99": 633,
+    "max": 1018
+  },
+  "request_to_end_ms": {
+    "p50": 9064,
+    "p95": 10821,
+    "p99": 11548,
+    "max": 11680
+  }
+}
