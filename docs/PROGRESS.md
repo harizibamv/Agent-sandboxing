@@ -52,7 +52,7 @@ Problems 16, 18, 20 and 21 are fixed but have no test of their own.
 | govulncheck | No known vulnerability | Yes |
 | golangci-lint 2.16.0 | 0 issues | Yes |
 | Race detector, unit tests | No race | Yes |
-| Race detector, end-to-end runs on a race-built host | No race | **No**, it ran before the fix of the unpack helper (`hostops`, `hostd`) |
+| Race detector, end-to-end run tests and the frozen `hostd` test on a race-built host | No race | Yes. The kill tests ran on the normal build only |
 
 When Docker's disk is short of space, `SANDBOX_CACHE_DIR=<folder>` makes the container checks keep their build files there.
 
