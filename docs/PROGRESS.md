@@ -50,12 +50,11 @@ Problems 16, 18, 20 and 21 are fixed but have no test of their own.
 | End-to-end and kill tests | Pass | Yes |
 | Alert rules (`promtool test rules`) | Pass | Yes |
 | govulncheck | No known vulnerability | Yes |
-| golangci-lint 2.16.0 | 0 issues | **No** |
-| Race detector: unit tests, and end-to-end runs on a race-built host | No race | **No** |
+| golangci-lint 2.16.0 | 0 issues | Yes |
+| Race detector, unit tests | No race | Yes |
+| Race detector, end-to-end runs on a race-built host | No race | **No**, it ran before the fix of the unpack helper (`hostops`, `hostd`) |
 
-Lint and the race detector last ran before two later fixes: the unpack helper (`hostops`, `hostd`) and the alert counters
-(`telemetry`). They were not repeated because drive C: had less than 1 GB left. To close this, free at least 5 GB and run
-`go -C tools tool task lint` and `go -C tools tool task test:race`.
+When Docker's disk is short of space, `SANDBOX_CACHE_DIR=<folder>` makes the container checks keep their build files there.
 
 ## Bugs that the tests found late
 
